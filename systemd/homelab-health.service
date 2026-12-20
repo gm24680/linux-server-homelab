@@ -4,6 +4,8 @@ After=network.target
 
 [Service]
 Type=oneshot
-User=gabe
-WorkingDirectory=/home/gabe/linux-server-homelab
-ExecStart=/home/gabe/linux-server-homelab/scripts/health-check.sh
+DynamicUser=yes
+ExecStart=/usr/local/libexec/homelab/health-check.sh
+TimeoutStartSec=20s
+StandardOutput=journal
+StandardError=journal

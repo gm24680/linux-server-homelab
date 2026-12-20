@@ -19,9 +19,30 @@ The goal was to develop practical skills in Linux administration, networking, we
 
 ## Infrastructure
 
-I deployed an Ubuntu Server on my old PC configured remote access using SSH.
+I deployed Ubuntu Server on my old PC and configured remote access over SSH.
 
 The server hosts an Nginx web service accessible over HTTP within my lab network.
+
+```mermaid
+flowchart TD
+    Client["Mac on lab network"]
+    subgraph Server["Ubuntu Server on a repurposed PC"]
+        UFW["UFW firewall"]
+        SSH["OpenSSH"]
+        Nginx["Nginx website"]
+        Timer["systemd health timer"]
+        Service["Health check service"]
+        Journal["systemd journal"]
+        UFW -->|TCP 22| SSH
+        UFW -->|TCP 80| Nginx
+        Timer --> Service
+        Service -->|Local HTTP| Nginx
+        Service --> Journal
+    end
+    Client --> UFW
+```
+
+See the [architecture notes](docs/architecture.md) for the host and network checks.
 
 ## Implementation
 
@@ -52,6 +73,8 @@ The server hosts an Nginx web service accessible over HTTP within my lab network
 - Verified HTTP/1.1 200 OK using curl.
 - Validated the production Nginx configuration successfully.
 
+The [firewall configuration lab](docs/firewall-configuration.md) and [troubleshooting exercises](docs/troubleshooting.md) cover Nginx configuration errors, local and remote connectivity, and a missing systemd timer.
+
 ## Automated Server Health Monitoring
 
 Developed a Bash script to collect server health information, including:
@@ -61,9 +84,7 @@ Developed a Bash script to collect server health information, including:
 - Nginx service availability
 - HTTP response status
 
-Configured a systemd oneshot service and timer to automatically run the health check every five minutes.
-
-The script uses conditional logic and exit codes to report successful and failed HTTP checks.
+The repo provides a systemd oneshot service and a five-minute timer. The check succeeds when Nginx is active and the local endpoint returns HTTP 200.
 
 ### Running the Script
 
@@ -71,22 +92,14 @@ The script uses conditional logic and exit codes to report successful and failed
 ./scripts/health-check.sh
 ```
 
-### Monitoring the Scheduled Service
+### Installing and Verifying the Timer
 
-```bash
-systemctl status homelab-health.timer
-journalctl -u homelab-health.service --no-pager
-```
-
-The systemd configuration files are available in the `systemd/` directory.
-
-The service currently runs on the Ubuntu homelab and writes its output to the systemd journal.
+The [monitoring runbook](docs/monitoring.md) shows how to install the units on Ubuntu, check the next run, and confirm the result in the journal.
 
 ## Next Steps
 
-- Add an infrastructure architecture diagram.
-- Document configuration and troubleshooting exercises.
-- Implement monitoring and automation.
+- Capture a successful timer-triggered run on the current Ubuntu host.
+- Run the controlled HTTP failure exercise and record the exit status.
 
 ## Future Improvements
 

@@ -1,91 +1,53 @@
-
 # Automated Server Health Monitoring
 
-## Overview
+`health-check.sh` reports system uptime, load averages, memory usage, and root filesystem usage. It exits with status `0` when the Nginx service is active and `http://localhost` returns HTTP 200. An inactive service, a failed request, or an unexpected response produces exit status `1`.
 
-This homelab uses a Bash script and a systemd timer to perform automated health checks on an Ubuntu Server.
+The system timer triggers `homelab-health.service` about every five minutes. The service runs once per trigger with a temporary system account and writes the report to the systemd journal.
 
-The monitoring system is designed to provide visibility into server resource usage and verify that the Nginx web service is functioning.
+## Install on Ubuntu
 
-## Metrics Monitored
-
-The monitoring script checks:
-
-- **CPU:** System processor utilization
-- **Memory:** Available and used system memory
-- **Disk:** Storage utilization
-- **Nginx:** Whether the web server service is running
-- **HTTP:** Whether the local web server responds to HTTP requests
-
-## How the Automation Works
-
-1. A systemd timer runs at five-minute intervals.
-2. The timer activates a systemd service.
-3. The service executes the Bash monitoring script.
-4. The script collects system information and checks web service availability.
-5. The monitoring cycle repeats automatically.
-
-## Architecture
-
-```text
-systemd timer
-     |
-     v
-systemd service
-     |
-     v
-Bash monitoring script
-     |
-     +--- CPU check
-     +--- Memory check
-     +--- Disk check
-     +--- Nginx service check
-     +--- HTTP response check
-```
-
-## Verification
-
-The system can be inspected using standard Linux commands.
-
-Check the timer:
+On an Ubuntu server with Nginx and `curl` installed, run these commands from the repo root. Start with the manual check to establish a baseline.
 
 ```bash
-systemctl list-timers --all
+./scripts/health-check.sh
 ```
 
-Check the Nginx service:
+Install the script and both units. The fixed script location lets systemd run it from any server account or checkout location.
 
 ```bash
-systemctl status nginx
+sudo install -D -m 0755 scripts/health-check.sh /usr/local/libexec/homelab/health-check.sh
+sudo install -m 0644 systemd/homelab-health.service systemd/homelab-health.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now homelab-health.timer
 ```
 
-Test HTTP availability:
+After pulling updates, rerun the install commands to refresh the installed copies. If the timer definition changed, apply the new schedule with `sudo systemctl restart homelab-health.timer`.
+
+## Verify the Service and Schedule
+
+Start the service once and inspect the result.
 
 ```bash
-curl -I http://localhost
+sudo systemctl start homelab-health.service
+systemctl show homelab-health.service -p Result -p ExecMainStatus
+systemctl list-timers --all homelab-health.timer
+sudo journalctl -u homelab-health.service -n 25 --no-pager
 ```
 
-View service logs:
+Expect `Result=success`, `ExecMainStatus=0`, and a report containing `HTTP Status: 200`. The service normally shows `inactive (dead)` between successful runs because it is a oneshot unit.
+
+Use the timer's `NEXT` column to see when it is due. After that time, check that `LAST` advanced and the journal contains a new report. This confirms the timer ran the service independently of the manual start.
+
+## Exercise the Failure Path
+
+Pick an unused loopback port. This example uses `65534`. If `ss` shows a listener, pick another port for both commands.
 
 ```bash
-journalctl -u SERVICE_NAME
+ss -ltn 'sport = :65534'
+HOMELAB_HEALTH_URL=http://127.0.0.1:65534 ./scripts/health-check.sh
+printf 'Exit status: %s\n' "$?"
 ```
 
-Replace `SERVICE_NAME` with the actual monitoring service name.
+Expect HTTP status `000`, a connection error, and exit status `1`. Then rerun `./scripts/health-check.sh` to confirm the normal endpoint still returns HTTP 200.
 
-## Technologies
-
-- Ubuntu Server
-- Bash
-- systemd services and timers
-- Nginx
-- Linux command-line utilities
-
-## Skills Demonstrated
-
-- Linux system administration
-- Automated infrastructure monitoring
-- Bash scripting
-- Service management with systemd
-- HTTP service verification
-
+To pause scheduled checks, run `sudo systemctl disable --now homelab-health.timer`.

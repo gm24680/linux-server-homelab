@@ -18,25 +18,33 @@ df -h /
 
 echo
 echo "===== NGINX STATUS ====="
+nginx_active=false
 if systemctl is-active --quiet nginx; then
     echo "Nginx is RUNNING"
-else    echo "Nginx is NOT RUNNING"
+    nginx_active=true
+else
+    echo "Nginx is NOT RUNNING"
 fi
 
 echo
 echo "===== HTTP TEST ====="
 
-http_code=$(curl -s --max-time 5 -o /dev/null -w "%{http_code}" http://localhost)
+health_url=${HOMELAB_HEALTH_URL:-http://localhost}
+http_code=$(curl --silent --show-error --max-time 5 --output /dev/null \
+    --write-out '%{http_code}' -- "$health_url")
 curl_result=$?
 
-echo "HTTP Status: $http_code"
+echo "HTTP Status: ${http_code:-000}"
 
-if [ "$curl_result" -ne 0 ]; then
-    echo "ERROR: Could not connect to the web server"
+if [[ $curl_result -ne 0 ]]; then
+    echo "ERROR: Could not connect to the web server" >&2
     exit 1
-elif [ "$http_code" -ne 200 ]; then
-    echo "WARNING: Unexpected HTTP response"
+elif [[ $http_code != 200 ]]; then
+    echo "WARNING: Unexpected HTTP response" >&2
     exit 1
-else
-    echo "SUCCESS: Web server is responding normally"
+elif [[ $nginx_active == false ]]; then
+    echo "ERROR: Nginx service check failed" >&2
+    exit 1
 fi
+
+echo "SUCCESS: Web server is responding normally"
