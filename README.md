@@ -3,7 +3,7 @@
 
 ## Project Overview
 
-This project documents my experience deploying, configuring, and troubleshooting an Ubuntu Server virtual machine.
+This project documents my experience deploying, configuring, and troubleshooting an Ubuntu Server.
 
 The goal was to develop practical skills in Linux administration, networking, web server management, and system security.
 
@@ -19,7 +19,7 @@ The goal was to develop practical skills in Linux administration, networking, we
 
 ## Infrastructure
 
-I deployed an Ubuntu Server virtual machine on my Mac and configured remote access using SSH.
+I deployed an Ubuntu Server on my old PC configured remote access using SSH.
 
 The server hosts an Nginx web service accessible over HTTP within my lab network.
 
